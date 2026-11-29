@@ -11,6 +11,13 @@ against a local or a remote model, with an optional network sandbox.
 
 ## Getting Started
 
+For the KonturCMS demo API, run the migrations from the site directory that contains `docker-compose.yml`. The shared MySQL service must be running and the configured database must already exist.
+
+```sh
+docker compose exec php php bin/console doctrine:migrations:migrate --no-interaction
+```
+
+
 1. If not already done, [install Docker Compose](https://docs.docker.com/compose/install/) (v2.10+)
 2. Run `docker compose build --pull --no-cache` to build fresh images
 3. Run `docker compose up --wait` to set up and start a fresh Symfony project

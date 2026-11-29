@@ -11,11 +11,20 @@ services:
       MERCURE_PUBLISHER_JWT_KEY: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
       MERCURE_SUBSCRIBER_JWT_KEY: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
       SYMFONY_TRUSTED_PROXIES: ${SYMFONY_TRUSTED_PROXIES:-}
+      DEMO_DB_HOST: ${DBHost:-db}
+      DEMO_DB_NAME: ${DBName:-KONTURCMS_DEMO_SAAS}
+      DEMO_DB_SERVER_VERSION: ${DEMO_DB_SERVER_VERSION:-10.11.19-MariaDB}
+      DEMO_DB_USER: ${DBLogin:-root}
+      DEMO_DB_PASSWORD: ${DBPassword}
+      DEMO_DOCKER_NETWORK: ${COMPOSE_COMMON_PROJECT_NAME}_${COMPOSE_NETWORK_NAME}
+      DEMO_IMAGE: ${DEMO_IMAGE:-package.kontur-nsk.ru/konturcms-demo:0.0.1}
+      DEMO_HTTP_PORT: ${DEMO_HTTP_PORT:-80}
     volumes:
       - ./www:/app
       - ./www/frankenphp/Caddyfile:/etc/frankenphp/Caddyfile:ro
       - ./www/frankenphp/conf.d/20-app.dev.ini:/usr/local/etc/php/app.conf.d/20-app.dev.ini:ro
       - symfony_var:/app/var
+      - /var/run/docker.sock:/var/run/docker.sock
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=${COMPOSE_COMMON_PROJECT_NAME}_${COMPOSE_NETWORK_NAME}"
