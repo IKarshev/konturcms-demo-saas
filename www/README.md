@@ -17,6 +17,7 @@ For the KonturCMS demo API, run the migrations from the site directory that cont
 docker compose exec php php bin/console doctrine:migrations:migrate --no-interaction
 ```
 
+The local Compose stack runs FrankenPHP and the demo expiration worker under Supervisor in the same container. Set `DEMO_BASE_DOMAIN` to the zone with wildcard DNS. The default demo image is `nginx:latest`, which must be available on the Docker host. `DEMO_TTL_SECONDS` defaults to 10800 and `DEMO_POLL_SECONDS` defaults to 5.
 
 1. If not already done, [install Docker Compose](https://docs.docker.com/compose/install/) (v2.10+)
 2. Run `docker compose build --pull --no-cache` to build fresh images

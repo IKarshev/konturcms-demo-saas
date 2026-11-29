@@ -26,10 +26,6 @@ final class AddController extends AbstractController
             return $this->json(['message' => 'Demo deployment failed.'], Response::HTTP_SERVICE_UNAVAILABLE);
         }
 
-        if (null === $site) {
-            return $this->json(['message' => 'All demo domains are in use.'], Response::HTTP_CONFLICT);
-        }
-
         return $this->json($site, Response::HTTP_CREATED);
     }
 }

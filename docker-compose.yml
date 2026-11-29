@@ -1,8 +1,10 @@
 services:
   php:
+    container_name: konturcms-demo-local
     build:
       context: ./www
       target: frankenphp_dev
+    command: [supervisord, -n, -c, /app/frankenphp/supervisord.conf]
     restart: ${COMPOSE_RESTART_POLICY:-no}
     environment:
       SERVER_NAME: ":80"
@@ -17,8 +19,12 @@ services:
       DEMO_DB_USER: ${DBLogin:-root}
       DEMO_DB_PASSWORD: ${DBPassword}
       DEMO_DOCKER_NETWORK: ${COMPOSE_COMMON_PROJECT_NAME}_${COMPOSE_NETWORK_NAME}
-      DEMO_IMAGE: ${DEMO_IMAGE:-package.kontur-nsk.ru/konturcms-demo:0.0.1}
+      DEMO_IMAGE: ${DEMO_IMAGE:-nginx:latest}
       DEMO_HTTP_PORT: ${DEMO_HTTP_PORT:-80}
+      DEMO_BASE_DOMAIN: ${DEMO_BASE_DOMAIN:-konturcms.local}
+      DEMO_TTL_SECONDS: ${DEMO_TTL_SECONDS:-10800}
+      DEMO_POLL_SECONDS: ${DEMO_POLL_SECONDS:-5}
+      DEMO_CERT_RESOLVER: ${PROJECT_CERT_RESOLVER:-}
     volumes:
       - ./www:/app
       - ./www/frankenphp/Caddyfile:/etc/frankenphp/Caddyfile:ro
