@@ -3,6 +3,7 @@
 namespace App\Demo;
 
 use App\Entity\DemoSite;
+use App\Entity\Lead;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -18,8 +19,13 @@ final class Deployment
 
     public function __construct(
         private readonly ManagerRegistry $doctrine,
+        private readonly DemoDatabase $database,
+        #[Autowire('%env(DEMO_HOST_FILES)%')]
+        private readonly string $hostFiles,
         #[Autowire('%env(DEMO_DOCKER_NETWORK)%')]
         private readonly string $network,
+        #[Autowire('%env(DEMO_ELASTICSEARCH_HOST)%')]
+        private readonly string $elasticsearchHost,
         #[Autowire('%env(DEMO_IMAGE)%')]
         private readonly string $image,
         #[Autowire('%env(int:DEMO_HTTP_PORT)%')]
@@ -31,11 +37,14 @@ final class Deployment
         #[Autowire('%env(DEMO_CERT_RESOLVER)%')]
         private readonly string $certResolver,
         private readonly LoggerInterface $logger,
+        private readonly WelcomeEmail $welcomeEmail,
+        private readonly \App\Lead\Bitrix24 $bitrix24,
+        #[Autowire('%env(BITRIX24_WEBHOOK_URL)%')]
+        private readonly string $bitrix24WebhookUrl,
     ) {
     }
 
-    /** @return array{id: string, domain: string, url: string, container_id: string, expires_at: string} */
-    public function create(): array
+    public function create(int $leadId): void
     {
         $manager = $this->doctrine->getManager();
         for ($number = 1; ; ++$number) {
@@ -54,8 +63,22 @@ final class Deployment
                 continue;
             }
 
-            return $this->start($site, $domain);
+            $this->start($site, $domain, $leadId);
+
+            return;
         }
+    }
+
+    public function delete(string $identifier): void
+    {
+        $manager = $this->doctrine->getManager();
+        $site = preg_match('/^[a-f0-9]{32}$/D', $identifier)
+            ? $manager->find(DemoSite::class, $identifier)
+            : $manager->getRepository(DemoSite::class)->findOneBy(['domain' => $identifier]);
+        if (null === $site) {
+            throw new \InvalidArgumentException('Demo site not found.');
+        }
+        $this->release(new Orchestration(new LocalImageDockerApi()), $site->getId());
     }
 
     public function expireDue(): void
@@ -86,8 +109,7 @@ final class Deployment
         }
     }
 
-    /** @return array{id: string, domain: string, url: string, container_id: string, expires_at: string} */
-    private function start(DemoSite $site, string $domain): array
+    private function start(DemoSite $site, string $domain, int $leadId): void
     {
         $id = $site->getId();
         $router = 'konturcms-demo-'.str_replace('.', '-', $domain);
@@ -111,23 +133,61 @@ final class Deployment
         }
 
         try {
-            $container = $this->doctrine->getManager()->wrapInTransaction(
-                function (EntityManagerInterface $manager) use ($docker, $id, $labels, $name): string {
+            $this->doctrine->getManager()->wrapInTransaction(
+                function (EntityManagerInterface $manager) use ($docker, $id, $labels, $name, $domain, $leadId): void {
                     $reservation = $manager->find(DemoSite::class, $id, LockMode::PESSIMISTIC_WRITE);
                     if (null === $reservation) {
                         throw new \RuntimeException('The demo reservation expired before deployment.');
                     }
 
+                    $lead = $manager->find(Lead::class, $leadId, LockMode::PESSIMISTIC_WRITE);
+                    if (null === $lead || $lead->hasDemo()) {
+                        $manager->remove($reservation);
+
+                        return;
+                    }
+
+                    $vars = $this->database->create($id);
+                    $directory = dirname(__DIR__, 2).'/demo/runtime';
+                    if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+                        throw new \RuntimeException('Could not create the demo environment directory.');
+                    }
+                    if (!copy(dirname($directory).'/laravel.env', "$directory/$id.env")) {
+                        throw new \RuntimeException('Could not create the demo environment file.');
+                    }
+                    $vars['DEMO_BITRIX24_WEBHOOK_URL'] = $this->bitrix24WebhookUrl;
+                    $password = bin2hex(random_bytes(12));
+                    $vars['DEMO_ADMIN_LOGIN'] = 'demo-admin';
+                    $vars['DEMO_ADMIN_PASSWORD'] = $password;
+                    $vars['DEMO_APP_URL'] = 'https://'.$domain;
+                    $vars['DEMO_ELASTICSEARCH_HOST'] = $this->elasticsearchHost;
+                    $vars['DEMO_ELASTICSEARCH_PREFIX'] = 'konturdemo_'.$id;
                     $container = $docker->run(
                         $this->image,
                         $name,
+                        command: ['/opt/demo-start.sh'],
+                        entrypoint: '/bin/sh',
+                        volumes: [
+                            'kontur-demo-storage-'.$id.':/var/www/storage',
+                            $this->hostFiles."/runtime/$id.env:/var/www/.env",
+                            $this->hostFiles.'/start.sh:/opt/demo-start.sh:ro',
+                        ],
+                        vars: $vars,
                         labels: $labels,
                         network: $this->network,
                         restart: Adapter::RESTART_UNLESS_STOPPED,
                     );
+                    $output = '';
+                    $docker->execute($name, ['/bin/sh', '-ec',
+                        'for attempt in $(seq 1 120); do if [ -f /var/www/storage/.demo-initialized ] && curl -fsS -o /dev/null http://127.0.0.1/admin/login; then exit 0; fi; sleep 2; done; exit 1',
+                    ], $output, timeout: 250);
                     $reservation->markRunning($container);
 
-                    return $container;
+                    $this->welcomeEmail->send($lead->getEmail(), 'https://'.$domain, 'demo-admin', $password);
+                    $lead->recordDemo($id);
+                    if (null !== $lead->getBitrix24DealId()) {
+                        $this->bitrix24->addDemoLink($lead->getBitrix24DealId(), 'https://'.$domain);
+                    }
                 },
             );
         } catch (\Throwable $exception) {
@@ -136,13 +196,6 @@ final class Deployment
             throw $exception;
         }
 
-        return [
-            'id' => $id,
-            'domain' => $domain,
-            'url' => 'https://'.$domain,
-            'container_id' => $container,
-            'expires_at' => $site->getExpiresAt()->format(\DateTimeInterface::ATOM),
-        ];
     }
 
     private function recover(Orchestration $docker, string $id): void
@@ -179,6 +232,12 @@ final class Deployment
                 $docker->remove($container->getId(), true);
             }
 
+            $this->database->remove($id);
+            (new LocalImageDockerApi())->removeStorage($id);
+            $env = dirname(__DIR__, 2).'/demo/runtime/'.$id.'.env';
+            if (is_file($env) && !unlink($env)) {
+                throw new \RuntimeException('Could not remove the demo environment file.');
+            }
             $manager->remove($site);
         });
     }
