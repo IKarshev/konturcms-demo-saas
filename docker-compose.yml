@@ -19,7 +19,8 @@ services:
       DEMO_DB_USER: ${DBLogin:-root}
       DEMO_DB_PASSWORD: ${DBPassword}
       DEMO_DOCKER_NETWORK: ${COMPOSE_COMMON_PROJECT_NAME}_${COMPOSE_NETWORK_NAME}
-      DEMO_IMAGE: ${DEMO_IMAGE:-nginx:latest}
+      DEMO_IMAGE: ${DEMO_IMAGE:-package.kontur-nsk.ru/kontur/konturcms-demo:0.0.2}
+      DEMO_HOST_FILES: ${DEMO_HOST_FILES:-${PWD}/www/demo}
       DEMO_HTTP_PORT: ${DEMO_HTTP_PORT:-80}
       DEMO_BASE_DOMAIN: ${DEMO_BASE_DOMAIN:-konturcms.local}
       DEMO_TTL_SECONDS: ${DEMO_TTL_SECONDS:-10800}
