@@ -19,7 +19,7 @@ docker compose exec php php bin/console doctrine:migrations:migrate --no-interac
 
 The local Compose stack runs FrankenPHP, a Symfony Messenger consumer, and the expiration worker under Supervisor. POST JSON to `/lead/add` with `name`, `phone`, `email` and an optional `message`. A 200 response confirms that the lead and the queue message have been committed. Validation failures return 422 with an array of field-level errors.
 
-Set `DEMO_IMAGE` to the local Laravel image (tested with `package.kontur-nsk.ru/kontur/konturcms-demo:0.0.2`) and `DEMO_HOST_FILES` to the absolute Docker host path of `www/demo`. Set `DEMO_BASE_DOMAIN` to the zone with wildcard DNS. Each demo receives its own database, database account and storage volume. The expiration worker removes these resources after `DEMO_TTL_SECONDS` (default 10800), checking every `DEMO_POLL_SECONDS` (default 5).
+Set `DEMO_IMAGE` to the local Laravel image `konturcms-test:1.0.0` and `DEMO_HOST_FILES` to the absolute Docker host path of `www/demo`. Set `DEMO_BASE_DOMAIN` to the zone with wildcard DNS. Set `DEMO_ELASTICSEARCH_HOST` to the Elasticsearch URL (locally `http://konturcms-common-elasticsearch:9200`). Demo initialization enables all six search indexes with prefix `konturdemo_<reservation ID>`, selects Elasticsearch, runs `elastic:reindex`, and finally clears the cache. Each demo receives its own database, database account and storage volume. The expiration worker removes these resources after `DEMO_TTL_SECONDS` (default 10800), checking every `DEMO_POLL_SECONDS` (default 5).
 
 1. If not already done, [install Docker Compose](https://docs.docker.com/compose/install/) (v2.10+)
 2. Run `docker compose build --pull --no-cache` to build fresh images

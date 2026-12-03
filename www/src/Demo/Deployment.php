@@ -24,6 +24,8 @@ final class Deployment
         private readonly string $hostFiles,
         #[Autowire('%env(DEMO_DOCKER_NETWORK)%')]
         private readonly string $network,
+        #[Autowire('%env(DEMO_ELASTICSEARCH_HOST)%')]
+        private readonly string $elasticsearchHost,
         #[Autowire('%env(DEMO_IMAGE)%')]
         private readonly string $image,
         #[Autowire('%env(int:DEMO_HTTP_PORT)%')]
@@ -138,6 +140,8 @@ final class Deployment
                         throw new \RuntimeException('Could not create the demo environment file.');
                     }
                     $vars['DEMO_APP_URL'] = 'https://'.$domain;
+                    $vars['DEMO_ELASTICSEARCH_HOST'] = $this->elasticsearchHost;
+                    $vars['DEMO_ELASTICSEARCH_PREFIX'] = 'konturdemo_'.$id;
                     $container = $docker->run(
                         $this->image,
                         $name,
