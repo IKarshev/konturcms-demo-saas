@@ -15,6 +15,7 @@ if [ ! -e storage/.demo-initialized ]; then
     done
     php artisan cms:settings:set main search_engine elasticsearch
     php artisan elastic:reindex
+    php artisan users:admin "${DEMO_ADMIN_LOGIN:?}" "${DEMO_ADMIN_PASSWORD:?}" --no-interaction
     php artisan optimize:clear
     touch storage/.demo-initialized
 fi

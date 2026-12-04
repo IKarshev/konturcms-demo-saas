@@ -7,6 +7,9 @@ services:
     command: [supervisord, -n, -c, /app/frankenphp/supervisord.conf]
     restart: ${COMPOSE_RESTART_POLICY:-no}
     environment:
+      MAILER_DSN: ${MAILER_DSN:-smtp://konturcms-common-mailpit:1025}
+      DEMO_MAIL_FROM: ${DEMO_MAIL_FROM:-demo@konturcms.local}
+      DEMO_JWT_SECRET: ${DEMO_JWT_SECRET:?Set DEMO_JWT_SECRET}
       SERVER_NAME: ":80"
       TZ: ${SERVER_TIMEZONE:-UTC}
       APP_ENV: ${PHP_ENV:-dev}
@@ -19,8 +22,9 @@ services:
       DEMO_DB_USER: ${DBLogin:-root}
       DEMO_DB_PASSWORD: ${DBPassword}
       DEMO_DOCKER_NETWORK: ${COMPOSE_COMMON_PROJECT_NAME}_${COMPOSE_NETWORK_NAME}
+      BITRIX24_WEBHOOK_URL: ${BITRIX24_WEBHOOK_URL:-}
       DEMO_ELASTICSEARCH_HOST: ${DEMO_ELASTICSEARCH_HOST:?Set DEMO_ELASTICSEARCH_HOST}
-      DEMO_IMAGE: ${DEMO_IMAGE:-konturcms-test:1.0.0}
+      DEMO_IMAGE: ${DEMO_IMAGE:-package.kontur-nsk.ru/konturcms-demo/konturcms-demo:latest}
       DEMO_HOST_FILES: ${DEMO_HOST_FILES:-${PWD}/www/demo}
       DEMO_HTTP_PORT: ${DEMO_HTTP_PORT:-80}
       DEMO_BASE_DOMAIN: ${DEMO_BASE_DOMAIN:-konturcms.local}

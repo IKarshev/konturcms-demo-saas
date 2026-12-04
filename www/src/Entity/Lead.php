@@ -31,9 +31,27 @@ final class Lead
     #[ORM\Column(length: 32, nullable: true)]
     private ?string $demoId = null;
 
+    #[ORM\Column(nullable: true)]
+    private ?int $bitrix24DealId = null;
+
+    public function recordBitrix24Deal(?int $id): void
+    {
+        $this->bitrix24DealId = $id;
+    }
+
+    public function getBitrix24DealId(): ?int
+    {
+        return $this->bitrix24DealId;
+    }
+
     public function getId(): int
     {
         return $this->id ?? throw new \LogicException('Lead has not been saved.');
+    }
+
+    public function getEmail(): string
+    {
+        return $this->email;
     }
 
     public function hasDemo(): bool

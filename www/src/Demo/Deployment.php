@@ -37,6 +37,10 @@ final class Deployment
         #[Autowire('%env(DEMO_CERT_RESOLVER)%')]
         private readonly string $certResolver,
         private readonly LoggerInterface $logger,
+        private readonly WelcomeEmail $welcomeEmail,
+        private readonly \App\Lead\Bitrix24 $bitrix24,
+        #[Autowire('%env(BITRIX24_WEBHOOK_URL)%')]
+        private readonly string $bitrix24WebhookUrl,
     ) {
     }
 
@@ -63,6 +67,18 @@ final class Deployment
 
             return;
         }
+    }
+
+    public function delete(string $identifier): void
+    {
+        $manager = $this->doctrine->getManager();
+        $site = preg_match('/^[a-f0-9]{32}$/D', $identifier)
+            ? $manager->find(DemoSite::class, $identifier)
+            : $manager->getRepository(DemoSite::class)->findOneBy(['domain' => $identifier]);
+        if (null === $site) {
+            throw new \InvalidArgumentException('Demo site not found.');
+        }
+        $this->release(new Orchestration(new LocalImageDockerApi()), $site->getId());
     }
 
     public function expireDue(): void
@@ -139,6 +155,10 @@ final class Deployment
                     if (!copy(dirname($directory).'/laravel.env', "$directory/$id.env")) {
                         throw new \RuntimeException('Could not create the demo environment file.');
                     }
+                    $vars['DEMO_BITRIX24_WEBHOOK_URL'] = $this->bitrix24WebhookUrl;
+                    $password = bin2hex(random_bytes(12));
+                    $vars['DEMO_ADMIN_LOGIN'] = 'demo-admin';
+                    $vars['DEMO_ADMIN_PASSWORD'] = $password;
                     $vars['DEMO_APP_URL'] = 'https://'.$domain;
                     $vars['DEMO_ELASTICSEARCH_HOST'] = $this->elasticsearchHost;
                     $vars['DEMO_ELASTICSEARCH_PREFIX'] = 'konturdemo_'.$id;
@@ -157,9 +177,17 @@ final class Deployment
                         network: $this->network,
                         restart: Adapter::RESTART_UNLESS_STOPPED,
                     );
+                    $output = '';
+                    $docker->execute($name, ['/bin/sh', '-ec',
+                        'for attempt in $(seq 1 120); do if [ -f /var/www/storage/.demo-initialized ] && curl -fsS -o /dev/null http://127.0.0.1/admin/login; then exit 0; fi; sleep 2; done; exit 1',
+                    ], $output, timeout: 250);
                     $reservation->markRunning($container);
 
+                    $this->welcomeEmail->send($lead->getEmail(), 'https://'.$domain, 'demo-admin', $password);
                     $lead->recordDemo($id);
+                    if (null !== $lead->getBitrix24DealId()) {
+                        $this->bitrix24->addDemoLink($lead->getBitrix24DealId(), 'https://'.$domain);
+                    }
                 },
             );
         } catch (\Throwable $exception) {

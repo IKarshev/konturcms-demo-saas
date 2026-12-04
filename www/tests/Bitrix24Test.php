@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Tests;
+
+use App\Lead\Bitrix24;
+use App\Lead\Input;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+
+final class Bitrix24Test extends TestCase
+{
+    public function testExistingContactIsLinkedToPrimaryDeal(): void
+    {
+        $requests = [];
+        $http = new MockHttpClient(function ($method, $url, $options) use (&$requests) {
+            $requests[] = [$url, json_decode($options['body'], true)];
+            return new MockResponse(json_encode(['result' => count($requests) === 1 ? ['CONTACT' => [42]] : 99]));
+        });
+        (new Bitrix24($http, new NullLogger(), 'https://crm.example/rest/test/'))
+            ->send(new Input('Иван', '79997776655', 'test@example.com', 'Демо'), 7);
+        self::assertCount(2, $requests);
+        self::assertStringEndsWith('/crm.deal.add', $requests[1][0]);
+        $fields = $requests[1][1]['fields'];
+        self::assertSame(42, $fields['CONTACT_ID']);
+        self::assertSame(17, $fields['CATEGORY_ID']);
+        self::assertSame('Первичная сделка — Иван', $fields['TITLE']);
+        self::assertStringContainsString('ID заявки SaaS: 7', $fields['COMMENTS']);
+    }
+
+    public function testDemoLinkIsAddedToOriginalDeal(): void
+    {
+        $http = new MockHttpClient(function ($method, $url, $options) {
+            self::assertStringEndsWith('/crm.timeline.comment.add', $url);
+            $fields = json_decode($options['body'], true)['fields'];
+            self::assertSame(99, $fields['ENTITY_ID']);
+            self::assertSame('deal', $fields['ENTITY_TYPE']);
+            self::assertSame('Демо-площадка: https://demo1.example.com', $fields['COMMENT']);
+            return new MockResponse('{"result":123}');
+        });
+        (new Bitrix24($http, new NullLogger(), 'https://crm.example/rest/test/'))
+            ->addDemoLink(99, 'https://demo1.example.com');
+    }
+
+    public function testApiFailureIsLoggedWithoutWebhookSecret(): void
+    {
+        $logger = new class extends \Psr\Log\AbstractLogger {
+            public array $records = [];
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string) $message, $context];
+            }
+        };
+        $http = new MockHttpClient(new MockResponse('{"error":"INVALID_CREDENTIALS"}'));
+        (new Bitrix24($http, $logger, 'https://crm.example/rest/secret/'))
+            ->send(new Input('Иван', '79997776655', 'test@example.com'), 7);
+        self::assertSame('error', $logger->records[0][0]);
+        self::assertStringNotContainsString('secret', json_encode($logger->records));
+    }
+}
