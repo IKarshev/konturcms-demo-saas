@@ -179,8 +179,8 @@ final class Deployment
                     );
                     $output = '';
                     $docker->execute($name, ['/bin/sh', '-ec',
-                        'for attempt in $(seq 1 120); do if [ -f /var/www/storage/.demo-initialized ] && curl -fsS -o /dev/null http://127.0.0.1/admin/login; then exit 0; fi; sleep 2; done; exit 1',
-                    ], $output, timeout: 250);
+                        'for attempt in $(seq 1 450); do if [ -f /var/www/storage/.demo-initialized ] && curl -fsS -o /dev/null http://127.0.0.1/admin/login; then exit 0; fi; sleep 2; done; exit 1',
+                    ], $output, timeout: 920);
                     $reservation->markRunning($container);
 
                     $this->welcomeEmail->send($lead->getEmail(), 'https://'.$domain, 'demo-admin', $password);

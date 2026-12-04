@@ -181,7 +181,7 @@ curl --request POST 'https://<домен-saas>/lead/add' \
    ```
 
 6. Для Elasticsearch задаются хост из окружения, префикс `konturdemo_<ID площадки>`, все шесть индексов (`news`, `pages`, `products`, `categories`, `questions`, `services`) и поисковое ядро `elasticsearch`.
-7. Worker ждёт маркер `storage/.demo-initialized` и успешный ответ страницы `/admin/login`. Проверки идут раз в 2 секунды, максимум 120 попыток.
+7. Worker ждёт маркер `storage/.demo-initialized` и успешный ответ страницы `/admin/login`. Проверки идут раз в 2 секунды, максимум 450 попыток (около 15 минут). Таймаут Docker API — 920 секунд.
 8. На email заявки отправляется HTML-письмо с текстовой версией: домен, ссылка входа, логин `demo-admin`, случайный пароль.
 9. При наличии ID первичной сделки в её таймлайн Bitrix24 добавляется HTTPS-ссылка на площадку.
 
