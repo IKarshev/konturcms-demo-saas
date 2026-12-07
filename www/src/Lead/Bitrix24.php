@@ -39,7 +39,8 @@ final readonly class Bitrix24
                 'EMAIL' => [['VALUE' => $input->email, 'VALUE_TYPE' => 'WORK']],
             ]]);
             $dealId = $this->call('crm.deal.add', ['fields' => [
-                'TITLE' => 'Первичная сделка — '.$input->name,
+                'TITLE' => 'Развернуто новое демо',
+                'ASSIGNED_BY_ID' => 1,
                 'CATEGORY_ID' => 17,
                 'SOURCE_ID' => 'WEB',
                 'SOURCE_DESCRIPTION' => 'Первичная заявка на демо KonturCMS',
@@ -63,15 +64,20 @@ final readonly class Bitrix24
         }
     }
 
-    public function addDemoLink(int $dealId, string $url): void
+    public function addDemoLink(int $dealId, string $url, ?\DateTimeImmutable $expiresAt = null): void
     {
         if ('' === trim($this->webhookUrl)) {
             return;
         }
+        $comment = 'Демо-площадка: '.$url;
+        if (null !== $expiresAt) {
+            $comment .= "\nДоступна до: ".$expiresAt->format('d.m.Y H:i P');
+        }
+
         try {
             $this->call('crm.timeline.comment.add', ['fields' => [
                 'ENTITY_TYPE' => 'deal', 'ENTITY_ID' => $dealId,
-                'COMMENT' => 'Демо-площадка: '.$url,
+                'COMMENT' => $comment,
             ]]);
         } catch (\Throwable $exception) {
             $this->logger->error('Could not send demo link to Bitrix24.', ['deal_id' => $dealId]);

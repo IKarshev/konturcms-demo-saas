@@ -49,6 +49,26 @@ final class Lead
         return $this->id ?? throw new \LogicException('Lead has not been saved.');
     }
 
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function getPhone(): string
+    {
+        return $this->phone;
+    }
+
+    public function getMessage(): string
+    {
+        return $this->message;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
     public function getEmail(): string
     {
         return $this->email;

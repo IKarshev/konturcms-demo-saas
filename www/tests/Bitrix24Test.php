@@ -25,22 +25,23 @@ final class Bitrix24Test extends TestCase
         $fields = $requests[1][1]['fields'];
         self::assertSame(42, $fields['CONTACT_ID']);
         self::assertSame(17, $fields['CATEGORY_ID']);
-        self::assertSame('Первичная сделка — Иван', $fields['TITLE']);
+        self::assertSame('Развернуто новое демо', $fields['TITLE']);
+        self::assertSame(1, $fields['ASSIGNED_BY_ID']);
         self::assertStringContainsString('ID заявки SaaS: 7', $fields['COMMENTS']);
     }
 
-    public function testDemoLinkIsAddedToOriginalDeal(): void
+    public function testDemoLinkAndExpirationAreAddedToOriginalDeal(): void
     {
         $http = new MockHttpClient(function ($method, $url, $options) {
             self::assertStringEndsWith('/crm.timeline.comment.add', $url);
             $fields = json_decode($options['body'], true)['fields'];
             self::assertSame(99, $fields['ENTITY_ID']);
             self::assertSame('deal', $fields['ENTITY_TYPE']);
-            self::assertSame('Демо-площадка: https://demo1.example.com', $fields['COMMENT']);
+            self::assertSame("Демо-площадка: https://demo1.example.com\nДоступна до: 07.12.2026 18:30 +07:00", $fields['COMMENT']);
             return new MockResponse('{"result":123}');
         });
         (new Bitrix24($http, new NullLogger(), 'https://crm.example/rest/test/'))
-            ->addDemoLink(99, 'https://demo1.example.com');
+            ->addDemoLink(99, 'https://demo1.example.com', new \DateTimeImmutable('2026-12-07T18:30:00+07:00'));
     }
 
     public function testApiFailureIsLoggedWithoutWebhookSecret(): void

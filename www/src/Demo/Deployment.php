@@ -15,6 +15,7 @@ use Utopia\Orchestration\Orchestration;
 
 final class Deployment
 {
+    private const ADMIN_LOGIN = 'demo-admin';
     private const OWNER_LABEL = 'com.konturcms.demo.reservation';
 
     public function __construct(
@@ -38,6 +39,7 @@ final class Deployment
         private readonly string $certResolver,
         private readonly LoggerInterface $logger,
         private readonly WelcomeEmail $welcomeEmail,
+        private readonly SalesEmail $salesEmail,
         private readonly \App\Lead\Bitrix24 $bitrix24,
         #[Autowire('%env(BITRIX24_WEBHOOK_URL)%')]
         private readonly string $bitrix24WebhookUrl,
@@ -132,9 +134,11 @@ final class Deployment
             $labels["traefik.http.routers.$router-tls.tls.certresolver"] = $this->certResolver;
         }
 
+        $password = bin2hex(random_bytes(12));
+        $url = 'https://'.$domain;
         try {
-            $this->doctrine->getManager()->wrapInTransaction(
-                function (EntityManagerInterface $manager) use ($docker, $id, $labels, $name, $domain, $leadId): void {
+            $lead = $this->doctrine->getManager()->wrapInTransaction(
+                function (EntityManagerInterface $manager) use ($docker, $id, $labels, $name, $url, $leadId, $password): ?Lead {
                     $reservation = $manager->find(DemoSite::class, $id, LockMode::PESSIMISTIC_WRITE);
                     if (null === $reservation) {
                         throw new \RuntimeException('The demo reservation expired before deployment.');
@@ -144,7 +148,7 @@ final class Deployment
                     if (null === $lead || $lead->hasDemo()) {
                         $manager->remove($reservation);
 
-                        return;
+                        return null;
                     }
 
                     $vars = $this->database->create($id);
@@ -156,10 +160,9 @@ final class Deployment
                         throw new \RuntimeException('Could not create the demo environment file.');
                     }
                     $vars['DEMO_BITRIX24_WEBHOOK_URL'] = $this->bitrix24WebhookUrl;
-                    $password = bin2hex(random_bytes(12));
-                    $vars['DEMO_ADMIN_LOGIN'] = 'demo-admin';
+                    $vars['DEMO_ADMIN_LOGIN'] = self::ADMIN_LOGIN;
                     $vars['DEMO_ADMIN_PASSWORD'] = $password;
-                    $vars['DEMO_APP_URL'] = 'https://'.$domain;
+                    $vars['DEMO_APP_URL'] = $url;
                     $vars['DEMO_ELASTICSEARCH_HOST'] = $this->elasticsearchHost;
                     $vars['DEMO_ELASTICSEARCH_PREFIX'] = 'konturdemo_'.$id;
                     $container = $docker->run(
@@ -183,11 +186,13 @@ final class Deployment
                     ], $output, timeout: 920);
                     $reservation->markRunning($container);
 
-                    $this->welcomeEmail->send($lead->getEmail(), 'https://'.$domain, 'demo-admin', $password);
+                    $this->welcomeEmail->send($lead->getEmail(), $url, self::ADMIN_LOGIN, $password);
                     $lead->recordDemo($id);
                     if (null !== $lead->getBitrix24DealId()) {
-                        $this->bitrix24->addDemoLink($lead->getBitrix24DealId(), 'https://'.$domain);
+                        $this->bitrix24->addDemoLink($lead->getBitrix24DealId(), $url, $reservation->getExpiresAt());
                     }
+
+                    return $lead;
                 },
             );
         } catch (\Throwable $exception) {
@@ -196,6 +201,9 @@ final class Deployment
             throw $exception;
         }
 
+        if (null !== $lead) {
+            $this->salesEmail->send($lead, $site, $url, self::ADMIN_LOGIN, $password);
+        }
     }
 
     private function recover(Orchestration $docker, string $id): void
