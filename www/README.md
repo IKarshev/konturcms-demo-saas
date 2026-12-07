@@ -116,6 +116,18 @@ Compose передаёт параметры БД как `DEMO_DB_*`, сеть к
 
 Изменение шаблона применяется к новым площадкам. Уже созданные env-файлы автоматически не обновляются.
 
+### Логи SaaS
+
+API и фоновые обработчики пишут сообщения уровня `info` и выше в `/app/var/log/<APP_ENV>-ГГГГ-ММ-ДД.log`. Symfony создаёт новый файл каждый день и хранит до 14 файлов для каждого окружения. Том `symfony_var` сохраняет логи при пересоздании контейнера.
+
+```sh
+# Следить за текущим логом SaaS
+docker compose exec php sh -c 'tail -F "var/log/${APP_ENV:-dev}-$(date +%F).log"'
+
+# Посмотреть ошибки за сегодня
+docker compose exec php sh -c 'grep -E "\.(ERROR|CRITICAL|ALERT|EMERGENCY):" "var/log/${APP_ENV:-dev}-$(date +%F).log"'
+```
+
 ## API и JWT
 
 ### Выпуск токена

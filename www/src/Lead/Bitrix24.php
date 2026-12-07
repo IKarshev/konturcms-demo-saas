@@ -8,6 +8,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final readonly class Bitrix24
 {
+    public const ASSIGNED_USER_ID = 1;
+
     public function __construct(
         private HttpClientInterface $http,
         private LoggerInterface $logger,
@@ -35,12 +37,13 @@ final readonly class Bitrix24
             }
             $contactId ??= $this->call('crm.contact.add', ['fields' => [
                 'NAME' => $input->name, 'OPENED' => 'Y', 'SOURCE_ID' => 'WEB',
+                'ASSIGNED_BY_ID' => self::ASSIGNED_USER_ID,
                 'PHONE' => [['VALUE' => $input->phone, 'VALUE_TYPE' => 'WORK']],
                 'EMAIL' => [['VALUE' => $input->email, 'VALUE_TYPE' => 'WORK']],
             ]]);
             $dealId = $this->call('crm.deal.add', ['fields' => [
                 'TITLE' => 'Развернуто новое демо',
-                'ASSIGNED_BY_ID' => 1,
+                'ASSIGNED_BY_ID' => self::ASSIGNED_USER_ID,
                 'CATEGORY_ID' => 17,
                 'SOURCE_ID' => 'WEB',
                 'SOURCE_DESCRIPTION' => 'Первичная заявка на демо KonturCMS',

@@ -30,6 +30,27 @@ final class Bitrix24Test extends TestCase
         self::assertStringContainsString('ID заявки SaaS: 7', $fields['COMMENTS']);
     }
 
+    public function testNewContactIsAssignedToUserOne(): void
+    {
+        $requests = [];
+        $http = new MockHttpClient(function ($method, $url, $options) use (&$requests) {
+            $requests[] = [$url, json_decode($options['body'], true)];
+            $result = match (count($requests)) {
+                1, 2 => [],
+                3 => 42,
+                4 => 99,
+            };
+
+            return new MockResponse(json_encode(['result' => $result]));
+        });
+
+        $bitrix24 = new Bitrix24($http, new NullLogger(), 'https://crm.example/rest/test/');
+        self::assertSame(99, $bitrix24->send(new Input('Иван', '79997776655', 'test@example.com'), 7));
+        self::assertStringEndsWith('/crm.contact.add', $requests[2][0]);
+        self::assertSame(1, $requests[2][1]['fields']['ASSIGNED_BY_ID']);
+        self::assertSame(42, $requests[3][1]['fields']['CONTACT_ID']);
+    }
+
     public function testDemoLinkAndExpirationAreAddedToOriginalDeal(): void
     {
         $http = new MockHttpClient(function ($method, $url, $options) {
