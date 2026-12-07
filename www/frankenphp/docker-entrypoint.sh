@@ -3,8 +3,30 @@ set -e
 
 if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ] || [ "$1" = 'supervisord' ]; then
 
-	if [ -z "$(ls -A 'vendor/' 2>/dev/null)" ]; then
+	if [ "$(id -u)" -eq 0 ] && [ -n "${SAAS_UID:-}" ] && [ -n "${SAAS_GID:-}" ]; then
+		mkdir -p vendor
+		find vendor \( ! -uid "$SAAS_UID" -o ! -gid "$SAAS_GID" \) \
+			-exec chown -h "$SAAS_UID:$SAAS_GID" {} +
+
+		if [ ! -f vendor/autoload.php ]; then
+			(
+				COMPOSER_HOME=$(mktemp -d)
+				export COMPOSER_HOME
+				trap 'rm -rf "$COMPOSER_HOME"' EXIT
+				chown "$SAAS_UID:$SAAS_GID" "$COMPOSER_HOME"
+				setpriv --reuid="$SAAS_UID" --regid="$SAAS_GID" --clear-groups \
+					composer install --prefer-dist --no-progress --no-interaction --no-scripts
+			)
+			# Symfony scripts write to the runtime cache and public directories.
+			composer run-script post-install-cmd --no-interaction
+		fi
+	elif [ ! -f vendor/autoload.php ]; then
 		composer install --prefer-dist --no-progress --no-interaction
+	fi
+
+	if [ "$1" = 'supervisord' ]; then
+		# Workers run without debug and the compiled container survives in /app/var.
+		php bin/console cache:clear --no-debug --no-interaction
 	fi
 
 	# Display information about the current project

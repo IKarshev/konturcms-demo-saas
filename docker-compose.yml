@@ -4,9 +4,12 @@ services:
     build:
       context: ./www
       target: frankenphp_dev
+    entrypoint: [/app/frankenphp/docker-entrypoint.sh]
     command: [supervisord, -n, -c, /app/frankenphp/supervisord.conf]
     restart: ${COMPOSE_RESTART_POLICY:-no}
     environment:
+      SAAS_UID: "${UID:-1000}"
+      SAAS_GID: "${GID:-1000}"
       MAILER_DSN: ${MAILER_DSN:-smtp://konturcms-common-mailpit:1025}
       DEMO_MAIL_FROM: ${DEMO_MAIL_FROM:-demo@konturcms.local}
       DEMO_JWT_SECRET: ${DEMO_JWT_SECRET:?Set DEMO_JWT_SECRET}

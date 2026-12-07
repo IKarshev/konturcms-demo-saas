@@ -61,9 +61,8 @@ SaaS получает `/var/run/docker.sock` хоста и управляет к
    ```sh
    docker compose build php
    docker compose up -d php
-   docker compose exec php composer install --no-interaction
    docker compose exec php php bin/console doctrine:migrations:migrate --no-interaction
-   docker compose exec php supervisorctl -c /app/frankenphp/supervisord.conf restart demo-provision demo-expiration
+   docker compose exec php supervisorctl -c /app/frankenphp/supervisord.conf restart demo-provision:* demo-expiration
    ```
 
 6. Проверьте процессы:
@@ -72,7 +71,7 @@ SaaS получает `/var/run/docker.sock` хоста и управляет к
    docker compose exec php supervisorctl -c /app/frankenphp/supervisord.conf status
    ```
 
-Должны работать `symfony`, `demo-provision` и `demo-expiration`. Workers могут завершаться с ошибками до готовности БД и миграций; после подготовки перезапустите их указанной командой.
+Должны работать `symfony`, `demo-expiration` и два воркера `demo-provision_00` и `demo-provision_01`. Workers могут завершаться с ошибками до готовности БД и миграций; после подготовки перезапустите их указанной командой.
 
 ## Переменные окружения
 
@@ -98,6 +97,7 @@ SaaS получает `/var/run/docker.sock` хоста и управляет к
 | `PROJECT_CERT_RESOLVER` | TLS certificate resolver Traefik; также передаётся в `DEMO_CERT_RESOLVER` |
 | `SERVER_TIMEZONE` | Часовой пояс контейнера SaaS |
 | `PHP_ENV` | Окружение Symfony, по умолчанию `dev` в текущем Compose |
+| `UID`, `GID` | Владелец зависимостей в `www/vendor`, по умолчанию `1000:1000`. Compose запускает установку зависимостей при старте сервиса. |
 
 Compose передаёт параметры БД как `DEMO_DB_*`, сеть как `DEMO_DOCKER_NETWORK`. Symfony использует `MESSENGER_TRANSPORT_DSN=doctrine://default?auto_setup=0` из `www/.env`; таблица очереди создаётся миграцией.
 
@@ -259,7 +259,7 @@ docker compose up -d --no-deps --no-build --pull never --force-recreate php
 
 ```sh
 docker compose exec php php bin/console cache:clear --no-debug
-docker compose exec php supervisorctl -c /app/frankenphp/supervisord.conf restart demo-provision demo-expiration
+docker compose exec php supervisorctl -c /app/frankenphp/supervisord.conf restart demo-provision:* demo-expiration
 ```
 
 ## Диагностика
