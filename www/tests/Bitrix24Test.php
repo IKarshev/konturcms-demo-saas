@@ -67,17 +67,64 @@ final class Bitrix24Test extends TestCase
 
     public function testApiFailureIsLoggedWithoutWebhookSecret(): void
     {
-        $logger = new class extends \Psr\Log\AbstractLogger {
+        $logger = $this->recordingLogger();
+        $http = new MockHttpClient(new MockResponse('{"error":"INVALID_CREDENTIALS"}'));
+        (new Bitrix24($http, $logger, 'https://crm.example/rest/secret/'))
+            ->send(new Input('Иван', '79997776655', 'test@example.com'), 7);
+        self::assertSame('error', $logger->records[0][0]);
+        self::assertStringNotContainsString('secret', json_encode($logger->records));
+        $context = $logger->records[0][2];
+        self::assertSame('INVALID_CREDENTIALS', $context['reason']);
+        self::assertSame('EMAIL', $context['lookup_type']);
+        self::assertSame(200, $context['http_status']);
+    }
+
+    private function recordingLogger(): \Psr\Log\AbstractLogger
+    {
+        return new class extends \Psr\Log\AbstractLogger {
             public array $records = [];
             public function log($level, string|\Stringable $message, array $context = []): void
             {
                 $this->records[] = [$level, (string) $message, $context];
             }
         };
-        $http = new MockHttpClient(new MockResponse('{"error":"INVALID_CREDENTIALS"}'));
-        (new Bitrix24($http, $logger, 'https://crm.example/rest/secret/'))
-            ->send(new Input('Иван', '79997776655', 'test@example.com'), 7);
-        self::assertSame('error', $logger->records[0][0]);
+    }
+
+    public function testTransportFailureOnPhoneLookupDoesNotExposeUrl(): void
+    {
+        $logger = $this->recordingLogger();
+        $http = new MockHttpClient([
+            new MockResponse('{"result":[]}'),
+            static function ($method, $url) {
+                throw new \Symfony\Component\HttpClient\Exception\TransportException('Could not resolve host for '.$url);
+            },
+        ]);
+        $result = (new Bitrix24($http, $logger, 'https://crm.example/rest/secret/'))
+            ->send(new Input('Иван', '79997776655', 'test@example.com'), 22);
+
+        self::assertNull($result);
+        self::assertCount(1, $logger->records);
+        $context = $logger->records[0][2];
+        self::assertSame(22, $context['lead_id']);
+        self::assertSame('crm.duplicate.findByComm', $context['method']);
+        self::assertSame('PHONE', $context['lookup_type']);
+        self::assertSame('dns_failure', $context['reason']);
+        self::assertNull($context['http_status']);
+        self::assertGreaterThanOrEqual(0, $context['duration_ms']);
+        self::assertStringNotContainsString('secret', json_encode($logger->records));
+    }
+
+    public function testTimelineHttpErrorDoesNotExposeResponse(): void
+    {
+        $logger = $this->recordingLogger();
+        $http = new MockHttpClient(new MockResponse('{"error":"secret"}', ['http_code' => 503]));
+        (new Bitrix24($http, $logger, 'https://crm.example/rest/secret/'))->addDemoLink(99, 'https://demo.example');
+
+        $context = $logger->records[0][2];
+        self::assertSame(99, $context['deal_id']);
+        self::assertSame('crm.timeline.comment.add', $context['method']);
+        self::assertSame(503, $context['http_status']);
+        self::assertSame('http_error', $context['reason']);
         self::assertStringNotContainsString('secret', json_encode($logger->records));
     }
 }
