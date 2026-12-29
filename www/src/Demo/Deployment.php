@@ -48,6 +48,10 @@ final class Deployment
 
     public function create(int $leadId): void
     {
+        $json = file_get_contents(dirname(__DIR__, 2).'/demo/multiregion.json', false, null, 0, 10485761);
+        if (false === $json || strlen($json) > 10485760) {
+            throw new \RuntimeException('Cannot read demo/multiregion.json or file exceeds 10 MB.');
+        }
         $manager = $this->doctrine->getManager();
         for ($number = 1; ; ++$number) {
             $domain = sprintf('demo%d.%s', $number, $this->baseDomain);
@@ -55,6 +59,7 @@ final class Deployment
                 continue;
             }
 
+            $rule = RegionalConfig::rule($domain, $json);
             $site = new DemoSite($domain, $this->image, max(1, $this->ttlSeconds));
             try {
                 $manager->persist($site);
@@ -65,7 +70,7 @@ final class Deployment
                 continue;
             }
 
-            $this->start($site, $domain, $leadId);
+            $this->start($site, $domain, $leadId, $json, $rule);
 
             return;
         }
@@ -111,7 +116,7 @@ final class Deployment
         }
     }
 
-    private function start(DemoSite $site, string $domain, int $leadId): void
+    private function start(DemoSite $site, string $domain, int $leadId, string $json, string $rule): void
     {
         $id = $site->getId();
         $router = 'konturcms-demo-'.str_replace('.', '-', $domain);
@@ -121,10 +126,10 @@ final class Deployment
             self::OWNER_LABEL => $id,
             'traefik.enable' => 'true',
             'traefik.docker.network' => $this->network,
-            "traefik.http.routers.$router.rule" => "Host(`$domain`)",
+            "traefik.http.routers.$router.rule" => $rule,
             "traefik.http.routers.$router.entrypoints" => 'http',
             "traefik.http.routers.$router.service" => $router,
-            "traefik.http.routers.$router-tls.rule" => "Host(`$domain`)",
+            "traefik.http.routers.$router-tls.rule" => $rule,
             "traefik.http.routers.$router-tls.entrypoints" => 'https',
             "traefik.http.routers.$router-tls.tls" => 'true',
             "traefik.http.routers.$router-tls.service" => $router,
@@ -138,7 +143,7 @@ final class Deployment
         $url = 'https://'.$domain;
         try {
             $lead = $this->doctrine->getManager()->wrapInTransaction(
-                function (EntityManagerInterface $manager) use ($docker, $id, $labels, $name, $url, $leadId, $password): ?Lead {
+                function (EntityManagerInterface $manager) use ($docker, $id, $labels, $name, $url, $leadId, $password, $json): ?Lead {
                     $reservation = $manager->find(DemoSite::class, $id, LockMode::PESSIMISTIC_WRITE);
                     if (null === $reservation) {
                         throw new \RuntimeException('The demo reservation expired before deployment.');
@@ -162,6 +167,11 @@ final class Deployment
                     $vars['DEMO_BITRIX24_WEBHOOK_URL'] = $this->bitrix24WebhookUrl;
                     $vars['DEMO_ADMIN_LOGIN'] = self::ADMIN_LOGIN;
                     $vars['DEMO_ADMIN_PASSWORD'] = $password;
+                    $configFile = "$directory/$id.json";
+                    if (file_put_contents($configFile, $json, LOCK_EX) !== strlen($json) || !chmod($configFile, 0600)) {
+                        throw new \RuntimeException('Could not save regional configuration.');
+                    }
+                    $vars['MULTIREGION_CONFIG_PATH'] = '/run/config/multiregion.json';
                     $vars['DEMO_APP_URL'] = $url;
                     $vars['DEMO_ELASTICSEARCH_HOST'] = $this->elasticsearchHost;
                     $vars['DEMO_ELASTICSEARCH_PREFIX'] = 'konturdemo_'.$id;
@@ -172,6 +182,7 @@ final class Deployment
                         entrypoint: '/bin/sh',
                         volumes: [
                             'kontur-demo-storage-'.$id.':/var/www/storage',
+                            $this->hostFiles."/runtime/$id.json:/run/config/multiregion.json:ro",
                             $this->hostFiles."/runtime/$id.env:/var/www/.env",
                             $this->hostFiles.'/start.sh:/opt/demo-start.sh:ro',
                         ],
@@ -242,9 +253,11 @@ final class Deployment
 
             $this->database->remove($id);
             (new LocalImageDockerApi())->removeStorage($id);
-            $env = dirname(__DIR__, 2).'/demo/runtime/'.$id.'.env';
-            if (is_file($env) && !unlink($env)) {
-                throw new \RuntimeException('Could not remove the demo environment file.');
+            foreach (['env', 'json'] as $extension) {
+                $file = dirname(__DIR__, 2).'/demo/runtime/'.$id.'.'.$extension;
+                if (is_file($file) && !unlink($file)) {
+                    throw new \RuntimeException('Could not remove the demo runtime file.');
+                }
             }
             $manager->remove($site);
         });

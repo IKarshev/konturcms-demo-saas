@@ -305,3 +305,18 @@ docker compose exec php php bin/console lint:container
 ## Лицензия
 
 Проект основан на Symfony Docker (FrankenPHP/Caddy). Условия лицензии находятся в [LICENSE](LICENSE).
+
+## Региональные демо
+
+Для новых площадок нужен образ с поддержкой `MULTIREGION_CONFIG_PATH` (проверен `konturcms-demo:1.1.0`). Экспортируйте JSON версии 1 в настройках мультирегиональности и замените `demo/multiregion.json` в проекте SaaS. Используйте только демонстрационные контакты. Файл содержит города, контакты, справочник переменных и их собственные значения. В примере есть переменная `manager_email`.
+
+При создании площадки SaaS читает файл один раз. Из активных городов формируются явные правила `Host` для HTTP и HTTPS. Основной адрес доступен всегда. Копия `demo/runtime/<ID>.json` подключается только для чтения как `/run/config/multiregion.json`. Сиды используют эту копию при первом запуске. При удалении площадки удаляется и копия. Изменения исходного JSON применяются к новым площадкам. Смена поддоменов в админке уже запущенного демо не обновляет Docker labels.
+
+Для локальной проверки первой площадки добавьте в `/etc/hosts`:
+
+```text
+127.0.0.1 demo1.konturcms.local barnaul.demo1.konturcms.local omsk.demo1.konturcms.local
+127.0.0.1 tomsk.demo1.konturcms.local kemerovo.demo1.konturcms.local krasnoyarsk.demo1.konturcms.local
+```
+
+Замените `demo1` номером из `php bin/console app:demo:list` для другой площадки. В DNS нужны записи и для вложенных имён. Сертификат `*.konturcms.local` не покрывает `*.demo1.konturcms.local`. Локальный Traefik без собственного сертификата выдаёт предупреждение браузера.

@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "variables": [
+    {
+      "key": "manager_email",
+      "label": "Почта менеджера",
+      "type": "email"
+    }
+  ],
+  "cities": [
+    {
+      "name": "Новосибирск",
+      "region": "Новосибирская область",
+      "subdomain": "",
+      "default": true,
+      "active": true,
+      "featured": false,
+      "sort": 10,
+      "forms": {},
+      "contacts": {
+        "address": "Новосибирск, ул. Демонстрационная, 1, офис 101",
+        "phone": "+7 (000) 100-00-01",
+        "phone2": "+7 (000) 200-00-01",
+        "emailPublic": "nsk@example.test",
+        "monday": "09:00–19:00",
+        "sunday": "10:00–16:00"
+      },
+      "values": {
+        "manager_email": "manager-nsk@example.test"
+      }
+    },
+    {
+      "name": "Барнаул",
+      "region": "Алтайский край",
+      "subdomain": "barnaul",
+      "default": false,
+      "active": true,
+      "featured": false,
+      "sort": 20,
+      "forms": {},
+      "contacts": {
+        "address": "Барнаул, ул. Демонстрационная, 2, офис 102",
+        "phone": "+7 (000) 100-00-02",
+        "phone2": "+7 (000) 200-00-02",
+        "emailPublic": "barnaul@example.test",
+        "monday": "10:00–20:00",
+        "sunday": "10:00–16:00"
+      },
+      "values": {
+        "manager_email": "manager-barnaul@example.test"
+      }
+    },
+    {
+      "name": "Омск",
+      "region": "Омская область",
+      "subdomain": "omsk",
+      "default": false,
+      "active": true,
+      "featured": false,
+      "sort": 30,
+      "forms": {},
+      "contacts": {
+        "address": "Омск, ул. Демонстрационная, 3, офис 103",
+        "phone": "+7 (000) 100-00-03",
+        "phone2": "+7 (000) 200-00-03",
+        "emailPublic": "omsk@example.test",
+        "monday": "09:00–19:00",
+        "sunday": "Выходной"
+      },
+      "values": {
+        "manager_email": "manager-omsk@example.test"
+      }
+    },
+    {
+      "name": "Томск",
+      "region": "Томская область",
+      "subdomain": "tomsk",
+      "default": false,
+      "active": true,
+      "featured": false,
+      "sort": 40,
+      "forms": {},
+      "contacts": {
+        "address": "Томск, ул. Демонстрационная, 4, офис 104",
+        "phone": "+7 (000) 100-00-04",
+        "phone2": "+7 (000) 200-00-04",
+        "emailPublic": "tomsk@example.test",
+        "monday": "10:00–20:00",
+        "sunday": "10:00–16:00"
+      },
+      "values": {
+        "manager_email": "manager-tomsk@example.test"
+      }
+    },
+    {
+      "name": "Кемерово",
+      "region": "Кемеровская область — Кузбасс",
+      "subdomain": "kemerovo",
+      "default": false,
+      "active": true,
+      "featured": false,
+      "sort": 50,
+      "forms": {},
+      "contacts": {
+        "address": "Кемерово, ул. Демонстрационная, 5, офис 105",
+        "phone": "+7 (000) 100-00-05",
+        "phone2": "+7 (000) 200-00-05",
+        "emailPublic": "kemerovo@example.test",
+        "monday": "09:00–19:00",
+        "sunday": "10:00–16:00"
+      },
+      "values": {
+        "manager_email": "manager-kemerovo@example.test"
+      }
+    },
+    {
+      "name": "Красноярск",
+      "region": "Красноярский край",
+      "subdomain": "krasnoyarsk",
+      "default": false,
+      "active": true,
+      "featured": false,
+      "sort": 60,
+      "forms": {},
+      "contacts": {
+        "address": "Красноярск, ул. Демонстрационная, 6, офис 106",
+        "phone": "+7 (000) 100-00-06",
+        "phone2": "+7 (000) 200-00-06",
+        "emailPublic": "krasnoyarsk@example.test",
+        "monday": "10:00–20:00",
+        "sunday": "Выходной"
+      },
+      "values": {
+        "manager_email": "manager-krasnoyarsk@example.test"
+      }
+    }
+  ]
+}
